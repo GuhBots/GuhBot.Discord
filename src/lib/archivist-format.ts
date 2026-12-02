@@ -5,6 +5,9 @@ import type {
   DuplicateDifference,
   EntityDetails,
   EventDetails,
+  Leaderboard,
+  LeaderboardEntry,
+  LeaderboardKind,
   RequestDetails,
   StoredDate,
 } from "./archivist-types.js";
@@ -254,4 +257,87 @@ export function requestEmbed(
   if (request.researchNotes)
     embed.addFields({ name: "Notes", value: shorten(request.researchNotes, FIELD_LIMIT) });
   return embed;
+}
+
+/** What each leaderboard kind counts, as titles and sentences say it. */
+export const LEADERBOARD_NOUNS: Record<LeaderboardKind, { title: string; noun: string }> = {
+  artifact: { title: "Artifact", noun: "artifacts" },
+  event: { title: "Event", noun: "events" },
+  character: { title: "Character", noun: "characters" },
+  account: { title: "Account", noun: "accounts" },
+  place: { title: "Place", noun: "servers and channels" },
+  request: { title: "Missing media", noun: "missing-media requests" },
+  all: { title: "Contributor", noun: "records" },
+};
+
+const MEDALS = ["🥇", "🥈", "🥉"];
+const MONTH_NAMES = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+/** `2026-11` as `November 2026`. */
+export function monthName(month: string): string {
+  const [year, number] = month.split("-").map(Number) as [number, number];
+  return `${MONTH_NAMES[number - 1]} ${year}`;
+}
+
+/** The month before a `YYYY-MM` month. */
+export function previousMonth(month: string): string {
+  const [year, number] = month.split("-").map(Number) as [number, number];
+  return new Date(Date.UTC(year, number - 2, 1)).toISOString().slice(0, 7);
+}
+
+/** Both counts, the ranked one first and in bold, such as `**9** all time, 3 in November 2026`. */
+function countsText(entry: LeaderboardEntry, board: Leaderboard): string {
+  const month = `${entry.month} in ${monthName(board.month)}`;
+  const allTime = `${entry.allTime} all time`;
+  return board.period === "month" ? `**${month}**, ${allTime}` : `**${allTime}**, ${month}`;
+}
+
+/**
+ * A leaderboard as an embed: the top rows, then the contributor's own rank.
+ * Contributors appear as mentions, which Discord shows by name without
+ * notifying anyone, followed by the character their archive account
+ * belongs to.
+ */
+export function leaderboardEmbed(board: Leaderboard, view: { archiveName: string }): EmbedBuilder {
+  const { title, noun } = LEADERBOARD_NOUNS[board.kind];
+  const period = board.period === "month" ? monthName(board.month) : "All time";
+  const lines = board.entries.map((entry) => {
+    const place =
+      entry.rank !== null && entry.rank <= 3 ? MEDALS[entry.rank - 1] : `**${entry.rank}.**`;
+    const character = entry.character ? ` (${entry.character.knownName})` : "";
+    const you = entry.userId === board.you.userId ? " ← you" : "";
+    return `${place} <@${entry.userId}>${character} · ${countsText(entry, board)}${you}`;
+  });
+  const empty =
+    board.period === "month"
+      ? `Nobody has added any ${noun} in ${monthName(board.month)} yet.`
+      : `Nobody has added any ${noun} yet.`;
+  const contributors = board.totals.contributors;
+  const yours =
+    board.you.rank === null
+      ? board.period === "month"
+        ? `You have not added any ${noun} in ${monthName(board.month)}. ${board.you.allTime} all time.`
+        : `You have not added any ${noun} yet.`
+      : `**#${board.you.rank}** of ${contributors} · ${countsText(board.you, board)}`;
+  return new EmbedBuilder()
+    .setColor(ARCHIVIST_COLOR)
+    .setTitle(`🏆 ${title} leaderboard · ${period}`)
+    .setDescription(shorten(lines.join("\n") || empty, EMBED_DESCRIPTION_LIMIT))
+    .addFields({ name: "Your rank", value: shorten(yours, FIELD_LIMIT) })
+    .setFooter({
+      text: `${view.archiveName} · ${board.totals.allTime} ${noun} all time · months in ${board.timezone}`,
+    });
 }

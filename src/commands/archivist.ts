@@ -35,7 +35,14 @@ import {
 import { archivePath, archivistApi } from "../lib/archivist-api.js";
 import { ArchivistError } from "../lib/archivist-errors.js";
 import { archivistServerIds, InArchivistServer } from "../lib/archivist-servers.js";
-import type { ArchiveSummary, DateOrder, Me } from "../lib/archivist-types.js";
+import { leaderboardEmbed, previousMonth } from "../lib/archivist-format.js";
+import type {
+  ArchiveSummary,
+  DateOrder,
+  Leaderboard,
+  LeaderboardKind,
+  Me,
+} from "../lib/archivist-types.js";
 import {
   askDeleteEntity,
   confirmDeleteEntity,
@@ -1189,6 +1196,74 @@ export class ArchivistComponents {
         content: removed
           ? `New artifacts in **${selected.name}** will no longer be announced. Earlier posts stay where they are.`
           : `**${selected.name}** had no announcement channel.`,
+      });
+    });
+  }
+
+  /**
+   * The owner asked on 2026-12-02 for a public leaderboard, so the reply is
+   * visible to the channel like any leaderboard. It shows the top five and
+   * the contributor's own rank, which the service works out for them.
+   */
+  @Slash({
+    name: "leaderboard",
+    description: "Who added the most to an archive, and where you rank",
+    ...GUILD_ONLY,
+  })
+  @Guard(Cooldown(5))
+  async leaderboard(
+    @SlashChoice(
+      { name: "Artifacts", value: "artifact" },
+      { name: "Events", value: "event" },
+      { name: "Characters", value: "character" },
+      { name: "Accounts", value: "account" },
+      { name: "Places (servers and channels)", value: "place" },
+      { name: "Missing-media requests", value: "request" },
+      { name: "Everything", value: "all" },
+    )
+    @SlashOption({
+      name: "what",
+      description: "What to count. Artifacts when left empty",
+      type: ApplicationCommandOptionType.String,
+      required: false,
+    })
+    kind: LeaderboardKind | undefined,
+    @SlashChoice(
+      { name: "All time", value: "all" },
+      { name: "This month", value: "this_month" },
+      { name: "Last month", value: "last_month" },
+    )
+    @SlashOption({
+      name: "period",
+      description: "What ranks the board. All time when left empty",
+      type: ApplicationCommandOptionType.String,
+      required: false,
+    })
+    period: "all" | "this_month" | "last_month" | undefined,
+    @SlashOption(archiveOption) archive: string | undefined,
+    interaction: CommandInteraction,
+  ): Promise<void> {
+    await runArchivist(interaction, async () => {
+      await interaction.deferReply();
+      const actor = await actorOf(interaction);
+      const selected = await selectArchive(actor, archive);
+      const read = (month?: string) =>
+        archivistApi().get<Leaderboard>(
+          actor.userId,
+          archivePath(selected.archiveId, "leaderboard"),
+          {
+            kind: kind ?? "artifact",
+            period: period && period !== "all" ? "month" : "all",
+            month,
+            limit: 5,
+          },
+        );
+      let board = await read();
+      // The archive's timezone decides which month it is, so last month comes from the service's answer.
+      if (period === "last_month") board = await read(previousMonth(board.currentMonth));
+      await interaction.editReply({
+        embeds: [leaderboardEmbed(board, { archiveName: selected.name })],
+        allowedMentions: { parse: [] },
       });
     });
   }

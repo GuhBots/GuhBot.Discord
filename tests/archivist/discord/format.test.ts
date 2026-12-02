@@ -4,6 +4,8 @@ import { ArchivistError } from "../../../src/lib/archivist-errors.js";
 import type {
   ArtifactDetails,
   EventDetails,
+  Leaderboard,
+  LeaderboardEntry,
   RequestDetails,
 } from "../../../src/lib/archivist-types.js";
 import {
@@ -14,6 +16,8 @@ import {
   eventEmbed,
   eventWhen,
   interpretationNote,
+  leaderboardEmbed,
+  previousMonth,
   charactersText,
   requestEmbed,
   selectedDateText,
@@ -296,4 +300,97 @@ test("a request shows its bucket and the reason it cannot be found", () => {
       .fields!.map((field) => [field.name, field.value]),
   );
   assert.equal(fields.Status, "Unrecoverable: Nobody kept them.");
+});
+
+function entry(overrides: Partial<LeaderboardEntry>): LeaderboardEntry {
+  return {
+    rank: 1,
+    userId: "100000000000000001",
+    name: null,
+    character: null,
+    month: 0,
+    allTime: 0,
+    ...overrides,
+  };
+}
+
+function board(overrides: Partial<Leaderboard> = {}): Leaderboard {
+  const entries = [
+    entry({
+      rank: 1,
+      userId: "1",
+      character: { id: "c1", knownName: "Sam" },
+      month: 3,
+      allTime: 9,
+    }),
+    entry({ rank: 2, userId: "2", month: 2, allTime: 7 }),
+    entry({ rank: 2, userId: "3", month: 0, allTime: 7 }),
+    entry({ rank: 4, userId: "4", month: 1, allTime: 4 }),
+  ];
+  return {
+    kind: "artifact",
+    period: "all",
+    month: "2026-12",
+    currentMonth: "2026-12",
+    timezone: TORONTO,
+    totals: { month: 6, allTime: 27, contributors: 12 },
+    entries,
+    you: entry({
+      rank: 11,
+      userId: "11",
+      character: { id: "c2", knownName: "Lee" },
+      month: 1,
+      allTime: 1,
+    }),
+    ...overrides,
+  };
+}
+
+test("a leaderboard lists the top contributors with medals and the caller's rank", () => {
+  const embed = leaderboardEmbed(board(), { archiveName: "History" }).toJSON();
+  assert.equal(embed.title, "🏆 Artifact leaderboard · All time");
+  assert.deepEqual(embed.description!.split("\n"), [
+    "🥇 <@1> (Sam) · **9 all time**, 3 in December 2026",
+    "🥈 <@2> · **7 all time**, 2 in December 2026",
+    "🥈 <@3> · **7 all time**, 0 in December 2026",
+    "**4.** <@4> · **4 all time**, 1 in December 2026",
+  ]);
+  assert.deepEqual(embed.fields, [
+    { name: "Your rank", value: "**#11** of 12 · **1 all time**, 1 in December 2026" },
+  ]);
+  assert.equal(embed.footer!.text, `History · 27 artifacts all time · months in ${TORONTO}`);
+});
+
+test("a monthly leaderboard leads with the month, and says when the caller added nothing", () => {
+  const embed = leaderboardEmbed(
+    board({
+      kind: "event",
+      period: "month",
+      month: "2026-11",
+      entries: [entry({ rank: 1, userId: "11", month: 2, allTime: 5 })],
+      you: entry({ rank: 1, userId: "11", month: 2, allTime: 5 }),
+    }),
+    { archiveName: "History" },
+  ).toJSON();
+  assert.equal(embed.title, "🏆 Event leaderboard · November 2026");
+  assert.equal(embed.description, "🥇 <@11> · **2 in November 2026**, 5 all time ← you");
+
+  const nobody = leaderboardEmbed(
+    board({
+      period: "month",
+      entries: [],
+      you: entry({ rank: null, userId: "11", month: 0, allTime: 3 }),
+    }),
+    { archiveName: "History" },
+  ).toJSON();
+  assert.equal(nobody.description, "Nobody has added any artifacts in December 2026 yet.");
+  assert.equal(
+    nobody.fields![0]!.value,
+    "You have not added any artifacts in December 2026. 3 all time.",
+  );
+});
+
+test("last month is the month before the archive's current one, across a new year", () => {
+  assert.equal(previousMonth("2026-12"), "2026-11");
+  assert.equal(previousMonth("2027-01"), "2026-12");
 });

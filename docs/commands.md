@@ -71,7 +71,7 @@ Each command is shown only to members with the matching permission. The bot also
 
 ## Archivist
 
-Archiving tools for specific servers, described in the [Archivist plan](https://github.com/GuhBots/GuhBot.Archivist/blob/main/docs/proposals/ARCHIVIST-PLAN.md). The module is new and has no counterpart in the original bot. It works only in the servers Archivist's owners add with `/archivist-admin server add`, and /help shows it only there. Replies are private.
+Archiving tools for specific servers, described in the [Archivist plan](https://github.com/GuhBots/GuhBot.Archivist/blob/main/docs/proposals/ARCHIVIST-PLAN.md). The module is new and has no counterpart in the original bot. It works only in the servers Archivist's owners add with `/archivist-admin server add`, and /help shows it only there. Replies are private, except `/leaderboard`, which the channel sees.
 
 The archives live in the separate Archivist service, GuhBot.Archivist, which also has the website. These commands call its API as the contributor who runs them, and the service decides what each contributor may do: only Archivist's owners and contributors on an archive's whitelist can use that archive. When the service cannot be reached, the commands say so and change nothing. [Discord Setup](guides/discord-setup.md#connecting-to-archivist) explains the two settings that connect them.
 
@@ -99,6 +99,7 @@ The archives live in the separate Archivist service, GuhBot.Archivist, which als
 | `/archive request edit <id> [archive]` | None | Opens a form for the description and research notes |
 | `/set-artifact-logs-channel [channel] [archive]` | None | Announces every new artifact in the archive in a channel, this one by default. The bot must be able to post embeds and files there |
 | `/remove-artifact-logs-channel [archive]` | None | Stops future announcements. Earlier posts stay |
+| `/leaderboard [what] [period] [archive]` | None | Posts who added the most to the archive: the top five, then your own rank and counts. `what` is artifacts (the default), events, characters, accounts, places, missing-media requests, or everything. `period` ranks by all time (the default), this month, or last month, in the archive's timezone. Every line shows both the month's count and the all-time count. Only records that still exist count. The website's Leaderboard view shows the top ten |
 
 Discord is for adding to an archive quickly. The research board, moving missing-media requests between Needed and Unrecoverable, deleting a request once it is found, dated history, and character merge are on Archivist's website. Board gaps such as a missing date or an account without a character clear by themselves when the information is added.
 
