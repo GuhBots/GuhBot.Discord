@@ -111,7 +111,7 @@ export interface EventDetails {
 
 export type ConstraintKind =
   "approximate_day" | "date_range" | "before_date" | "before_event" | "after_event";
-export type RequestStatus = "needed" | "resolved" | "unrecoverable";
+export type RequestStatus = "needed" | "unrecoverable";
 export type Priority = "critical" | "high" | "medium" | "low";
 
 export interface RequestDetails {
@@ -136,7 +136,6 @@ export interface RequestDetails {
   unrecoverableReason: string | null;
   characters: string[];
   events: string[];
-  foundArtifacts: string[];
 }
 
 export interface ArchiveSummary {
@@ -212,4 +211,33 @@ export interface AnnouncementItem {
   characterNames: string[];
   /** Where to download the preview, relative to the service's base address. */
   previewPath: string | null;
+}
+
+export type LeaderboardKind =
+  "all" | "artifact" | "event" | "character" | "account" | "place" | "request";
+
+/** One contributor's row on the leaderboard. */
+export interface LeaderboardEntry {
+  /** Null when they added nothing in the ranked period. Ties share a rank. */
+  rank: number | null;
+  userId: string;
+  name: string | null;
+  character: { id: string; knownName: string } | null;
+  /** Records added in the board's month. */
+  month: number;
+  allTime: number;
+}
+
+/** Contributors ranked by the records they added, from the leaderboard route. */
+export interface Leaderboard {
+  kind: LeaderboardKind;
+  period: "all" | "month";
+  /** `YYYY-MM` in the archive's timezone. */
+  month: string;
+  currentMonth: string;
+  timezone: string;
+  totals: { month: number; allTime: number; contributors: number };
+  entries: LeaderboardEntry[];
+  /** The contributor who asked. */
+  you: LeaderboardEntry;
 }
